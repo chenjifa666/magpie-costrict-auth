@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="panel-token" content="__PANEL_TOKEN__">
+<title>CoStrict 账号池</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #fff; --line: #e5e7eb; --text: #111827; --muted: #6b7280;
+    --accent: #3177d9; --ok: #15803d; --warn: #b45309; --err: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #171a21; --line: #2a2f3a; --text: #e5e7eb; --muted: #9ca3af; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+         font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spacer { flex: 1; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--card);
+           color: var(--text); border-radius: 7px; padding: 6px 12px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.mini { padding: 2px 8px; font-size: 12px; color: var(--muted); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .tag { display: inline-block; border-radius: 5px; padding: 1px 7px; font-size: 12px; background: #e5e7eb; }
+  .tag.primary { background: #dcfce7; color: var(--ok); }
+  .tag.note { background: #e0f2fe; color: #0369a1; }
+  .tag.warn { background: #fef3c7; color: var(--warn); }
+  .tag.err { background: #fee2e2; color: var(--err); }
+  .q { font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 24px 0; text-align: center; }
+  .banner { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  .banner.err { background: #fee2e2; color: var(--err); }
+  .banner.ok { background: #dcfce7; color: var(--ok); }
+  .banner.info { background: #e0f2fe; color: #0369a1; }
+  details > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  code { background: var(--line); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CoStrict 账号池</h1>
+  <div class="meta" id="meta">加载中…</div>
+
+  <div id="banner"></div>
+
+  <div class="card">
+    <div class="row">
+      <button class="primary" id="btn-add">＋ 扫码添加账号</button>
+      <button id="btn-magpie">从 magpie 导入</button>
+      <button id="btn-local">导入本机 auth.json</button>
+      <span class="spacer"></span>
+      <button id="btn-refresh">全部刷新</button>
+    </div>
+    <div id="addbox" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>账号</th><th>额度</th><th>明细</th><th>状态</th><th style="text-align:right">操作</th></tr>
+      </thead>
+      <tbody id="accounts">
+        <tr><td colspan="5" class="empty">还没有账号。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]))
+const $ = (id) => document.getElementById(id)
+const TOKEN = document.querySelector('meta[name="panel-token"]')?.content || ""
+
+let state = null
+let addTimer = null
+
+async function api(path, body) {
+  const opt = body
+    ? { method: "POST", headers: { "Content-Type": "application/json", "X-Panel-Token": TOKEN }, body: JSON.stringify(body) }
+    : {}
+  try {
+    const r = await fetch(path, opt)
+    return await r.json().catch(() => ({}))
+  } catch (e) {
+    return { ok: false, error: String(e.message || e) }
+  }
+}
+
+function banner(msg, kind = "info") {
+  const b = $("banner")
+  if (!msg) { b.innerHTML = ""; return }
+  b.innerHTML = '<div class="banner ' + kind + '">' + esc(msg) + "</div>"
+}
+
+const fmtDate = (s) => (s ? String(s).replace("T", " ").slice(0, 19) : "—")
+
+function quotaCell(a) {
+  const pct = a.total > 0 ? Math.min(100, Math.round((a.used / a.total) * 100)) : 0
+  const bar = a.total > 0 ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : ""
+  return '<div class="q">' + a.remaining + " / " + a.total + "</div>" + bar +
+    '<div class="muted q">已用 ' + a.used + "（" + pct + "%）</div>"
+}
+
+function detailCell(a) {
+  const items = (a.quota_list || []).filter((q) => !q.is_expired)
+  if (!items.length) return '<span class="muted">无可用额度</span>'
+  return items.map((q) =>
+    '<div class="q">' + q.amount + " · " + esc(fmtDate(q.expiry_date)) +
+    (q.source ? ' <span class="muted">' + esc(q.source) + "</span>" : "") + "</div>"
+  ).join("")
+}
+
+function healthCell(a) {
+  if (a.disabled) return '<span class="tag warn">已停用</span>'
+  if (a.health === "expired" || a.health === "invalid") {
+    return '<span class="tag err">登录失效</span><div class="muted">' + esc(a.healthNote || "") + "</div>"
+  }
+  if (a.health !== "ok") return '<span class="tag warn">' + esc(a.health) + '</span><div class="muted">' + esc(a.healthNote || "") + "</div>"
+  return '<span class="tag">正常</span>'
+}
+
+function accountRow(a) {
+  const tags = (a.primary ? ' <span class="tag primary">主</span>' : "") +
+    (a.note ? ' <span class="tag note">' + esc(a.note) + "</span>" : "")
+  return "<tr>" +
+    "<td><b>" + esc(a.name) + "</b>" + tags +
+      '<div class="muted">' + esc(String(a.uid).slice(0, 8)) + "…</div></td>" +
+    "<td>" + quotaCell(a) + "</td>" +
+    "<td>" + detailCell(a) + "</td>" +
+    "<td>" + healthCell(a) + "</td>" +
+    '<td style="text-align:right;white-space:nowrap">' +
+      '<button class="mini" data-act="refresh" data-uid="' + esc(a.uid) + '">刷新</button> ' +
+      '<button class="mini" data-act="note" data-uid="' + esc(a.uid) + '">备注</button> ' +
+      (a.primary ? "" : '<button class="mini" data-act="primary" data-uid="' + esc(a.uid) + '">设为主</button> ') +
+      '<button class="mini" data-act="remove" data-uid="' + esc(a.uid) + '">移除</button>' +
+    "</td>" +
+  "</tr>"
+}
+
+function render() {
+  if (!state || !state.ok) return
+  $("meta").textContent =
+    "端口 " + state.port + " · " + state.accounts.length + " 个账号 · 更新于 " + new Date().toLocaleTimeString()
+  const body = $("accounts")
+  if (!state.accounts.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">还没有账号。点上面的「扫码添加账号」。</td></tr>'
+  } else {
+    body.innerHTML = state.accounts.map(accountRow).join("")
+  }
+  const sel = $("audit")
+  if (sel.dataset.loaded === "1") return
+}
+
+async function refreshAll(force) {
+  state = await api("/api/state")
+  if (state && state.error) { banner(state.error, "err"); return }
+  render()
+}
+
+// ---- 操作 -------------------------------------------------------------------
+
+document.addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button[data-act]")
+  if (!btn) return
+  const uid = btn.dataset.uid
+  const act = btn.dataset.act
+  const a = state?.accounts.find((x) => x.uid === uid)
+  if (!a) return
+
+  if (act === "refresh") {
+    btn.disabled = true
+    const r = await api("/api/refresh", { uid })
+    btn.disabled = false
+    if (!r.ok) banner(r.error || "刷新失败", "err")
+    await refreshAll(true)
+    return
+  }
+  if (act === "note") {
+    const note = prompt("备注（这是谁的账号）：", a.note || "")
+    if (note === null) return
+    const r = await api("/api/note", { uid, note })
+    if (!r.ok) banner(r.error || "保存失败", "err")
+    await refreshAll(true)
+    return
+  }
+  if (act === "primary") {
+    const r = await api("/api/primary", { uid })
+    if (!r.ok) banner(r.error || "设置失败", "err")
+    await refreshAll(true)
+    return
+  }
+  if (act === "remove") {
+    if (!confirm("确定移除「" + a.name + "」？只删本地记录，不影响对方账号。")) return
+    const r = await api("/api/remove", { uid })
+    if (!r.ok) banner(r.error || "移除失败", "err")
+    await refreshAll(true)
+    return
+  }
+})
+
+$("btn-add").onclick = async () => {
+  const r = await api("/api/add", {})
+  if (!r.ok) { banner(r.error || "启动登录失败", "err"); return }
+  $("addbox").innerHTML = '<div class="banner info">已打开扫码页；若没弹出，<a href="' + esc(r.loginUrl) + '" target="_blank" rel="noopener">点此登录</a>。等待授权…</div>'
+  pollAdd()
+}
+
+function pollAdd() {
+  clearTimeout(addTimer)
+  addTimer = setTimeout(async () => {
+    const s = await api("/api/add/status")
+    if (s.status === "pending") {
+      $("addbox").innerHTML = '<div class="banner info">等待扫码授权…</div>'
+      return pollAdd()
+    }
+    if (s.status === "ok") {
+      $("addbox").innerHTML = '<div class="banner ok">已添加：' + esc(s.name || s.uid || "") + "</div>"
+      await refreshAll(true)
+      return
+    }
+    if (s.status === "failed") { $("addbox").innerHTML = '<div class="banner err">' + esc(s.error || "登录失败") + "</div>"; return }
+    $("addbox").innerHTML = ""
+  }, 1500)
+}
+
+$("btn-magpie").onclick = async () => {
+  const r = await api("/api/import-magpie", {})
+  banner(r.ok ? "已从 magpie 导入 " + (r.imported?.length || 0) + " 个账号" : (r.error || "导入失败"), r.ok ? "ok" : "err")
+  await refreshAll(true)
+}
+
+$("btn-local").onclick = async () => {
+  const r = await api("/api/import-local", {})
+  banner(r.ok ? "已导入本机账号" : (r.error || "导入失败"), r.ok ? "ok" : "err")
+  await refreshAll(true)
+}
+
+$("btn-refresh").onclick = async () => {
+  $("btn-refresh").disabled = true
+  const r = await api("/api/refresh", {})
+  $("btn-refresh").disabled = false
+  if (!r.ok) banner(r.error || "刷新失败", "err")
+  await refreshAll(true)
+}
+
+refreshAll()
+setInterval(() => { if (!document.hidden) refreshAll() }, 5000)
+</script>
+</body>
+</html>

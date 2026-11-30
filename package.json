@@ -1,0 +1,46 @@
+{
+  "name": "magpie-costrict-auth",
+  "version": "0.1.0",
+  "description": "Magpie / OpenCode provider plugin for CoStrict: browser QR sign-in, local credential import, encrypted multi-account pool with a local quota dashboard",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "api.mjs",
+    "pool.mjs",
+    "panel.mjs",
+    "panel.html",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.mjs && node --check api.mjs && node --check pool.mjs && node --check panel.mjs"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "costrict",
+    "provider",
+    "auth",
+    "multi-account"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chenjifa/magpie-costrict-auth.git"
+  },
+  "homepage": "https://github.com/chenjifa/magpie-costrict-auth#readme",
+  "bugs": {
+    "url": "https://github.com/chenjifa/magpie-costrict-auth/issues"
+  },
+  "magpie": {
+    "name": "CoStrict",
+    "maxConcurrency": 4
+  }
+}

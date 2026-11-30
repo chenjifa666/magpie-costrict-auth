@@ -1,0 +1,18 @@
+# 账号池与密钥：绝不入库
+pool.enc.json
+pool.json
+pool.json.corrupt-*
+master.key
+transfer.log
+*.corrupt-*
+
+# 运行时
+node_modules/
+*.log
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
