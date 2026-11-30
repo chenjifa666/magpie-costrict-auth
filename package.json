@@ -33,11 +33,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chenjifa/magpie-costrict-auth.git"
+    "url": "git+https://github.com/chenjifa666/magpie-costrict-auth.git"
   },
-  "homepage": "https://github.com/chenjifa/magpie-costrict-auth#readme",
+  "homepage": "https://github.com/chenjifa666/magpie-costrict-auth#readme",
   "bugs": {
-    "url": "https://github.com/chenjifa/magpie-costrict-auth/issues"
+    "url": "https://github.com/chenjifa666/magpie-costrict-auth/issues"
   },
   "magpie": {
     "name": "CoStrict",

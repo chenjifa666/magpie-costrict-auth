@@ -35,7 +35,7 @@
 打开 Magpie → 顶部 **「插件」** → **「发现」** → 最底部输入框填入仓库地址：
 
 ```
-https://github.com/chenjifa/magpie-costrict-auth
+https://github.com/chenjifa666/magpie-costrict-auth
 ```
 
 点 **「安装」**，几秒完成。
