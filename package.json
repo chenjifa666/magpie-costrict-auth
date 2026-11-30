@@ -10,6 +10,8 @@
     "pool.mjs",
     "panel.mjs",
     "panel.html",
+    "scripts",
+    ".githooks",
     "README.md",
     "LICENSE"
   ],
@@ -18,7 +20,8 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "check": "node --check index.mjs && node --check api.mjs && node --check pool.mjs && node --check panel.mjs"
+    "check": "node --check index.mjs && node --check api.mjs && node --check pool.mjs && node --check panel.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs"
   },
   "keywords": [
     "magpie",

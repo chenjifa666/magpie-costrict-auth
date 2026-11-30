@@ -1,0 +1,3 @@
+#!/bin/sh
+# pre-commit：拦住疑似凭据
+node "$(git rev-parse --show-toplevel)/scripts/check-secrets.mjs" || exit 1

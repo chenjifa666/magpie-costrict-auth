@@ -146,6 +146,13 @@ npm run check   # 语法检查
 
 覆盖：加密往返、明文迁移、密文篡改检测、损坏隔离、面板四道闸、安全响应头。
 
+提交前会自动扫描暂存区，拦住疑似凭据（SSH 私钥、GitHub token、Google refresh token、
+JWT 等）。误报时用 `SKIP_SECRET_CHECK=1 git commit ...` 跳过。启用方式：
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ### 目录
 
 | 文件 | 职责 |
