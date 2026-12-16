@@ -229,7 +229,12 @@ let addJob = null
 export function startAddAccount(targetUid = null) {
   if (addJob && addJob.status === "pending") return addJob
   const pool = loadPool()
-  const base = api.rootBase(pool.accounts[0]?.base_url || api.DEFAULT_BASE)
+  const base = api.rootBase(pool.accounts[0]?.base_url) || api.resolveBase()
+  if (!base) {
+    // 面板也要能用同一句话解释清楚：地址没配，扫码页没法拼
+    addJob = { status: "failed", base, state: "", loginUrl: "", startedAt: Date.now(), uid: null, name: "", error: api.NO_BASE_HINT }
+    return addJob
+  }
   const state = api.generateState()
   const machineCode = api.getMachineCode()
   addJob = {
@@ -316,7 +321,7 @@ export async function importMagpieAccounts() {
       access_token: token,
       refresh_token: "",
       tokenSource: "magpie",
-      base_url: v.metadata?.base_url || api.DEFAULT_BASE,
+      base_url: v.metadata?.base_url || api.resolveBase(),
       isStar,
     })
     imported.push({ key, uid: who.uid, name: who.name || who.uid })
@@ -380,7 +385,7 @@ async function route(req, res, url) {
     const acct = upsertAccount(pool(), {
       uid: who.uid, name: who.name || "本机账号", uuid,
       access_token: a.access_token, refresh_token: "",
-      base_url: a.base_url || api.DEFAULT_BASE, isStar,
+      base_url: a.base_url || api.resolveBase(), isStar,
     })
     return sendJson(res, 200, { ok: true, uid: acct.uid, name: acct.name })
   }

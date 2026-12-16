@@ -6,7 +6,7 @@
 
 [![Magpie](https://img.shields.io/badge/Magpie-Plugin-3177d9)](https://github.com/yetone/magpie)
 [![license](https://img.shields.io/badge/license-MIT-16845c)](./LICENSE)
-[![version](https://img.shields.io/badge/version-0.1.0-a36207)](./package.json)
+[![version](https://img.shields.io/badge/version-0.1.1-a36207)](./package.json)
 
 ---
 
@@ -47,12 +47,38 @@ https://github.com/chenjifa666/magpie-costrict-auth
 - **CoStrict (browser sign-in)**：跳浏览器扫码/登录，授权后自动回填
 - **CoStrict desktop sign-in (local)**：直接读本机 `~/.costrict/share/auth.json`
 
+> [!IMPORTANT]
+> **第一次登录会先问你「CoStrict 服务器地址」**，填一次就记住了（存在
+> `~/.magpie-costrict-auth/config.json`）。填错了可以用
+> **「CoStrict（修改服务器地址）」** 重新填。
+
 ### 第 3 步：用起来
 
 Magpie → 模型 → 选 `costrict/Auto` 或其它模型即可。
 
 需要看多账号额度：供应商 → CoStrict → **「打开账号池面板（多账号额度）」**，
 浏览器打开 `http://127.0.0.1:17741/`。
+
+---
+
+## 服务器地址怎么给
+
+插件不内置任何厂商或内部地址。按下面的顺序自动找，前一个有了就不看后面：
+
+| 顺序 | 来源 | 怎么设置 |
+|---|---|---|
+| 1 | 环境变量 `COSTRICT_BASE_URL` | 设置后重启 magpie |
+| 2 | 本插件配置 `~/.magpie-costrict-auth/config.json` | 登录时填一次，自动写入 |
+| 3 | 本机 CoStrict 客户端 `~/.costrict/share/auth.json` | 装过 VSCode 扩展/CLI 并登录过即可 |
+| 4 | magpie 里已登录的 costrict 账号 | 之前登录过就自动带上 |
+
+都找不到时，登录会直接告诉你「还没有 CoStrict 服务器地址」，**不会再报 `Invalid URL`**。
+
+手动写配置也可以：
+
+```json
+{ "base_url": "https://your-costrict-host" }
+```
 
 ---
 
@@ -112,6 +138,7 @@ Magpie → 模型 → 选 `costrict/Auto` 或其它模型即可。
 | `COSTRICT_BASE_URL` | 无（必填其之一） | CoStrict 部署地址 |
 | `COSTRICT_AUTH_FILE` | `~/.costrict/share/auth.json` | 本机凭据路径 |
 | `MAGPIE_COSTRICT_HOME` | `~/.magpie-costrict-auth` | 加密账号池目录 |
+| `MAGPIE_COSTRICT_HOME` | `~/.magpie-costrict-auth` | 配置与加密账号池所在目录 |
 | `COSTRICT_POOL_PANEL_PORT` | `17741` | 面板起始端口 |
 | `MAGPIE_PLUGIN_AUTH_FILE` | `~/.config/magpie/plugin-auth.json` | Magpie 登录存储（只读） |
 

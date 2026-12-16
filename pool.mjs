@@ -33,6 +33,8 @@ export const DATA_DIR = process.env.MAGPIE_COSTRICT_HOME || join(homedir(), ".ma
 export const POOL_FILE = join(DATA_DIR, "pool.enc.json")
 export const KEY_FILE = join(DATA_DIR, "master.key")
 export const LOG_FILE = join(DATA_DIR, "transfer.log")
+// 插件自己的配置（不是保险箱，内容不含凭据，只有服务器地址等）
+export const CONFIG_FILE = join(DATA_DIR, "config.json")
 
 // 旧版明文池可能出现的位置：数据目录、插件目录
 const LEGACY_FILES = [join(DATA_DIR, "pool.json"), join(PLUGIN_DIR, "pool.json")]
@@ -289,4 +291,29 @@ export function appendLog(line) {
   } catch {}
 }
 
-export const _internal = { FORMAT, KEY_BYTES, MAX_RECORDS, PoolUnreadable, readVault, writeVault }
+// ---- 插件配置（明文，不含凭据）---------------------------------------------
+// 只放用户自己也能看到的东西：服务器地址、面板偏好。放这里是为了让
+// 「登录时填过一次」之后，config / loader / 面板都能读到，不用再配环境变量。
+
+export function readConfig() {
+  try {
+    const j = JSON.parse(readFileSync(CONFIG_FILE, "utf8"))
+    return j && typeof j === "object" && !Array.isArray(j) ? j : {}
+  } catch {
+    return {}
+  }
+}
+
+export function writeConfig(patch) {
+  if (!patch || typeof patch !== "object") return readConfig()
+  const next = { ...readConfig(), ...patch }
+  try {
+    ensureDir()
+    const tmp = CONFIG_FILE + "." + randomBytes(6).toString("hex") + ".tmp"
+    writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600, flag: "wx" })
+    renameSync(tmp, CONFIG_FILE)
+  } catch {}
+  return next
+}
+
+export const _internal = { FORMAT, KEY_BYTES, MAX_RECORDS, PoolUnreadable, readVault, writeVault, readConfig, writeConfig }

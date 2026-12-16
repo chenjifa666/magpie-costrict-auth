@@ -1,6 +1,6 @@
 {
   "name": "magpie-costrict-auth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Magpie / OpenCode provider plugin for CoStrict: browser QR sign-in, local credential import, encrypted multi-account pool with a local quota dashboard",
   "type": "module",
   "main": "./index.mjs",

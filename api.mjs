@@ -10,10 +10,31 @@ import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { randomBytes } from "node:crypto"
+import { readConfig } from "./pool.mjs"
 
 // CoStrict 部署地址必须显式提供：环境变量 COSTRICT_BASE_URL，或本机
 // ~/.costrict/share/auth.json 里的 base_url。这里不写死任何厂商/内部域名。
 export const DEFAULT_BASE = process.env.COSTRICT_BASE_URL || ""
+
+// normalizeBase 把用户手填/环境变量里给的地址收拾成可用的 origin：
+// 补协议、去尾斜杠、去 #fragment。空值或明显不像地址的返回 ""。
+// CoStrict 的地址只到 origin（后面接 /chat-rag、/quota-manager 等），
+// 所以这里也顺手把误填的路径截掉，避免拼出 /v1/chat-rag/... 这种。
+export function normalizeBase(v) {
+  let s = String(v ?? "").trim()
+  if (!s) return ""
+  if (!/^https?:\/\//i.test(s)) {
+    // 只写了主机名时按 https 补；localhost/IP 也按 https 尝试更安全
+    s = "https://" + s.replace(/^\/+/, "")
+  }
+  try {
+    const u = new URL(s)
+    if (!u.hostname) return ""
+    return u.origin
+  } catch {
+    return ""
+  }
+}
 export const API_VERSION = "1.2.84"
 
 export const AUTH_FILE = process.env.COSTRICT_AUTH_FILE || join(homedir(), ".costrict", "share", "auth.json")
@@ -341,6 +362,39 @@ function quotaWindow(q) {
   if (span > 0) w.span = span
   return { plan: "CoStrict", windows: [w] }
 }
+
+// ---- 服务器地址解析（index 与面板共用这一份）--------------------------------
+// 顺序：环境变量 → 本插件配置 → 本机 CoStrict auth.json → magpie 已登录账号 → DEFAULT_BASE
+// 都没有返回 ""，由调用方给出可读提示。
+
+function magpiePluginAuthBase() {
+  try {
+    const file = process.env.MAGPIE_PLUGIN_AUTH_FILE
+      || join(homedir(), ".config", "magpie", "plugin-auth.json")
+    const j = JSON.parse(readFileSync(file, "utf8"))
+    for (const [key, v] of Object.entries(j || {})) {
+      if (key !== "costrict" && !key.startsWith("costrict#")) continue
+      const b = normalizeBase(v?.metadata?.base_url)
+      if (b) return b
+    }
+  } catch {}
+  return ""
+}
+
+export function resolveBase() {
+  return (
+    normalizeBase(process.env.COSTRICT_BASE_URL) ||
+    normalizeBase(readConfig()?.base_url) ||
+    normalizeBase(localAuth()?.base_url) ||
+    magpiePluginAuthBase() ||
+    normalizeBase(DEFAULT_BASE) ||
+    ""
+  )
+}
+
+export const NO_BASE_HINT =
+  "还没有 CoStrict 服务器地址。请填写服务器地址（例如公司内部的 CoStrict 地址），" +
+  "或设置环境变量 COSTRICT_BASE_URL 后重启 magpie。"
 
 // ---- 纯工具（URL 拼接 / 数字格式）------------------------------------------
 function joinUrl(base, path) {

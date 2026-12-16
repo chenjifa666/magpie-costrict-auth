@@ -7,23 +7,23 @@
 // 端点契约与实现都集中在 api.mjs（本文件只做插件装配），避免同一逻辑
 // 存在两份实现而各自漂移。
 import { startPanel, openBrowser, panelFallbackText } from "./panel.mjs"
+import { readConfig, writeConfig } from "./pool.mjs"
 import {
   API_VERSION, DEFAULT_BASE, AUTH_FILE, MODELS,
   chatBase, directFetch, rootBase,
   identityOf, identityFields, localAuth,
   fetchQuotaRaw, tokenAlive, liveModels,
   getMachineCode, generateState, joinUrl, oidcBase, quotaWindow,
+  normalizeBase, resolveBase, NO_BASE_HINT,
 } from "./api.mjs"
 
 const ID = "costrict"
 const NAME = "CoStrict"
 const NPM = "@ai-sdk/openai-compatible"
 
-// 地址解析顺序：环境变量 → 本机 auth.json → api.mjs 的 DEFAULT_BASE。
-// 三者都没有时返回空串，由 loader 给出可读的错误（而不是拿相对 URL 去请求）。
-function resolveBase() {
-  return process.env.COSTRICT_BASE_URL || localAuth()?.base_url || DEFAULT_BASE || ""
-}
+// 服务器地址解析与提示文案统一在 api.mjs（resolveBase / NO_BASE_HINT），
+// 面板与本插件共用同一份，避免两处实现各自漂移。
+
 
 // ---- 额度窗口缓存（magpie 的 usage 契约：5 分钟、按 base|token 分键）--------
 // api.mjs 已有一层 60 秒的原始额度缓存，这里在它之上做「窗口整形 + 5 分钟」，
@@ -72,8 +72,14 @@ async function quotaOf(token, base) {
 function localSignInResult() {
   const a = localAuth()
   if (!a?.access_token) {
-    return { type: "failed", error: "CoStrict is not signed in on this machine: " + AUTH_FILE }
+    return {
+      type: "failed",
+      error: "本机没有找到 CoStrict 登录信息（" + AUTH_FILE + "）。" +
+        "请改用「CoStrict (browser sign-in)」登录，它会让你填写服务器地址。",
+    }
   }
+  const localBase = normalizeBase(a.base_url)
+  if (localBase) writeConfig({ base_url: localBase })
   return {
     type: "success",
     provider: ID,
@@ -94,12 +100,22 @@ function localSignInResult() {
 //   3. 每 3 秒轮询 /plugin/login/token
 //   4. 拿到 access_token + refresh_token 即完成
 
-function browserSignIn() {
-  const base = resolveBase()
+function browserSignIn(inputs = {}) {
+  // 用户在 magpie 登录对话框里填的地址优先；填了就记住
+  const typed = normalizeBase(inputs?.base_url)
+  const base = typed || resolveBase()
+  if (!base) return { type: "failed", error: NO_BASE_HINT }
+  if (typed) writeConfig({ base_url: base })
+
   const state = generateState()
   const machineCode = getMachineCode()
 
-  const loginUrl = new URL(joinUrl(oidcBase(base), "/plugin/login"))
+  let loginUrl
+  try {
+    loginUrl = new URL(joinUrl(oidcBase(base), "/plugin/login"))
+  } catch {
+    return { type: "failed", error: "服务器地址格式不对：「" + base + "」。请填写 http(s):// 开头的完整地址" }
+  }
   loginUrl.searchParams.set("machine_code", machineCode)
   loginUrl.searchParams.set("state", state)
   loginUrl.searchParams.set("provider", "casdoor")
@@ -207,7 +223,33 @@ export const CoStrictPlugin = async () => {
         {
           type: "oauth",
           label: "CoStrict (browser sign-in)",
-          authorize: () => browserSignIn(),
+          // 第一次用时没有地址，magpie 会在登录对话框里问一次；填过就记住、不再问
+          prompts: [
+            {
+              key: "base_url",
+              type: "text",
+              message: "CoStrict 服务器地址（首次使用需填写，例如公司内部的 CoStrict 地址）",
+              placeholder: "https://your-costrict-host",
+              condition: () => !resolveBase(),
+              validate: (v) => (normalizeBase(v) ? null : "请填写 http(s):// 开头的服务器地址"),
+            },
+          ],
+          authorize: (inputs) => browserSignIn(inputs),
+        },
+        {
+          // 地址填错了 / 换环境了：这个入口强制问一遍，覆盖已存的地址
+          type: "oauth",
+          label: "CoStrict（修改服务器地址）",
+          prompts: [
+            {
+              key: "base_url",
+              type: "text",
+              message: "新的 CoStrict 服务器地址",
+              placeholder: "https://your-costrict-host",
+              validate: (v) => (normalizeBase(v) ? null : "请填写 http(s):// 开头的服务器地址"),
+            },
+          ],
+          authorize: (inputs) => browserSignIn(inputs),
         },
         {
           type: "oauth",
