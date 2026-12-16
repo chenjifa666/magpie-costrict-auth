@@ -6,7 +6,7 @@
 
 [![Magpie](https://img.shields.io/badge/Magpie-Plugin-3177d9)](https://github.com/yetone/magpie)
 [![license](https://img.shields.io/badge/license-MIT-16845c)](./LICENSE)
-[![version](https://img.shields.io/badge/version-0.1.1-a36207)](./package.json)
+[![version](https://img.shields.io/badge/version-0.1.2-a36207)](./package.json)
 
 ---
 
@@ -56,8 +56,8 @@ https://github.com/chenjifa666/magpie-costrict-auth
 
 Magpie → 模型 → 选 `costrict/Auto` 或其它模型即可。
 
-需要看多账号额度：供应商 → CoStrict → **「打开账号池面板（多账号额度）」**，
-浏览器打开 `http://127.0.0.1:17741/`。
+如果你要管多个账号：设 `COSTRICT_PANEL=1` 重启 magpie 后，
+供应商 → CoStrict → **「打开账号池面板（多账号额度）」**，浏览器打开 `http://127.0.0.1:17741/`。
 
 ---
 
@@ -82,9 +82,12 @@ Magpie → 模型 → 选 `costrict/Auto` 或其它模型即可。
 
 ---
 
-## 账号池面板
+## 账号池面板（可选，默认关闭）
 
-面板只监听本机回环地址，随插件加载启动，端口被占用会自动顺延。
+> 面板是给"管一堆账号的人"用的，普通用户不需要。**默认不启动服务、也不显示入口**。
+> 需要时设环境变量 `COSTRICT_PANEL=1` 并重启 magpie，登录菜单里才会出现「打开账号池面板」。
+
+面板只监听本机回环地址，端口被占用会自动顺延。
 
 能做的事：
 
@@ -139,6 +142,7 @@ Magpie → 模型 → 选 `costrict/Auto` 或其它模型即可。
 | `COSTRICT_AUTH_FILE` | `~/.costrict/share/auth.json` | 本机凭据路径 |
 | `MAGPIE_COSTRICT_HOME` | `~/.magpie-costrict-auth` | 加密账号池目录 |
 | `MAGPIE_COSTRICT_HOME` | `~/.magpie-costrict-auth` | 配置与加密账号池所在目录 |
+| `COSTRICT_PANEL` | 未设置（关闭） | 设为 `1` 才启用账号池面板 |
 | `COSTRICT_POOL_PANEL_PORT` | `17741` | 面板起始端口 |
 | `MAGPIE_PLUGIN_AUTH_FILE` | `~/.config/magpie/plugin-auth.json` | Magpie 登录存储（只读） |
 

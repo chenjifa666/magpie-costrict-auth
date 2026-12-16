@@ -21,6 +21,11 @@ const ID = "costrict"
 const NAME = "CoStrict"
 const NPM = "@ai-sdk/openai-compatible"
 
+// 多账号面板是作者自用的东西，普通用户用不上：
+// 默认既不启动本地面板服务，也不显示登录入口。设 COSTRICT_PANEL=1 才打开。
+// 用函数而不是常量，方便测试里改了环境变量再生效。
+const panelEnabled = () => process.env.COSTRICT_PANEL === "1"
+
 // 服务器地址解析与提示文案统一在 api.mjs（resolveBase / NO_BASE_HINT），
 // 面板与本插件共用同一份，避免两处实现各自漂移。
 
@@ -201,8 +206,8 @@ function browserSignIn(inputs = {}) {
 // ---- 插件定义 ---------------------------------------------------------------
 
 export const CoStrictPlugin = async () => {
-  // 账号池面板随插件加载启动（默认 127.0.0.1:17741，端口占用自动顺延）
-  const panelInfo = await startPanel().catch(() => null)
+  // 只有显式开启时才起面板（默认 127.0.0.1:17741，端口占用自动顺延）
+  const panelInfo = panelEnabled() ? await startPanel().catch(() => null) : null
 
   return {
     config: async (cfg) => {
@@ -261,25 +266,27 @@ export const CoStrictPlugin = async () => {
             callback: async () => localSignInResult(),
           }),
         },
-        {
-          // 本地面板：多账号额度一览 / 扫码加号 / 单账号刷新
-          type: "oauth",
-          label: "打开账号池面板（多账号额度）",
-          authorize: async () => {
-            const info = panelInfo ?? (await startPanel().catch(() => null))
-            if (!info) return { type: "failed", error: await panelFallbackText() }
-            openBrowser(info.url)
-            return {
-              url: info.url,
-              instructions: "面板地址 " + info.url + "（已尝试用默认浏览器打开）。",
-              method: "auto",
-              callback: async () => ({
-                type: "failed",
-                error: "账号池面板：" + info.url + "（此入口只打开面板，不改变登录状态）",
-              }),
-            }
-          },
-        },
+        // 本地面板入口：默认隐藏，COSTRICT_PANEL=1 才出现
+        ...(panelEnabled()
+          ? [{
+              type: "oauth",
+              label: "打开账号池面板（多账号额度）",
+              authorize: async () => {
+                const info = panelInfo ?? (await startPanel().catch(() => null))
+                if (!info) return { type: "failed", error: await panelFallbackText() }
+                openBrowser(info.url)
+                return {
+                  url: info.url,
+                  instructions: "面板地址 " + info.url + "（已尝试用默认浏览器打开）。",
+                  method: "auto",
+                  callback: async () => ({
+                    type: "failed",
+                    error: "账号池面板：" + info.url + "（此入口只打开面板，不改变登录状态）",
+                  }),
+                }
+              },
+            }]
+          : []),
       ],
 
       async loader(getAuth) {
