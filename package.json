@@ -33,6 +33,7 @@
     "multi-account"
   ],
   "license": "MIT",
+  "author": "chenjifa666",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/chenjifa666/magpie-costrict-auth.git"
