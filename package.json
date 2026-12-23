@@ -11,7 +11,6 @@
     "panel.mjs",
     "panel.html",
     "scripts",
-    ".githooks",
     "README.md",
     "LICENSE"
   ],
@@ -44,6 +43,11 @@
   },
   "magpie": {
     "name": "CoStrict",
-    "maxConcurrency": 4
+    "maxConcurrency": 4,
+    "icon": "https://costrict.ai/favicon.png",
+    "summary": {
+      "en": "CoStrict provider for Magpie: QR sign-in, encrypted multi-account pool, live quota dashboard.",
+      "zh": "用扫码登录接入 CoStrict：多账号加密池、实时额度面板。"
+    }
   }
 }
